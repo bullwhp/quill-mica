@@ -1,0 +1,26 @@
+{
+  "id": "mica",
+  "name": "Mica",
+  "description": "Save Quill meetings to Mica, or append them to a running Mica doc.",
+  "version": "0.1.0",
+  "pickers": {
+    "MicaFolderId": "folders",
+    "MicaDocId": "docs"
+  },
+  "integrationConfigSchema": {
+    "type": "object",
+    "properties": {
+      "titlePattern": {
+        "type": "string",
+        "title": "Doc name pattern",
+        "description": "Tokens: {date}, {title}",
+        "default": "{date} - {title}"
+      },
+      "includeAttendees": {
+        "type": "boolean",
+        "title": "List attendees at the top of saved docs",
+        "default": true
+      }
+    }
+  }
+}

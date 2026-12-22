@@ -1,0 +1,12 @@
+{
+  "name": "quill-mica",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Mica extension for Quill",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "node tests/build.mjs && node --test tests/*.test.mjs",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": { "esbuild": "^0.28.2", "typescript": "^5" }
+}
