@@ -4,7 +4,7 @@ const heads = (t) => [...t.matchAll(/^(#{1,6}) (.*)$/gm)].map((m, index) => ({ i
 const doc = (id) => { const d = s.docs.get(id); if (!d) throw err('not found'); return d }
 const once = (t, f) => { if (t.split(f).length !== 2) throw err('find must match exactly once') }
 const tools = {
-  searchDocs: ({ query, folder_id }) => ({ results: s.searchLag ? [] : [...s.docs].filter(([, d]) => d.content.includes(query) && (!folder_id || d.folder === folder_id)).map(([id, d]) => ({ file_id: id, name: d.name, path: 'F/' + d.name })) }),
+  searchDocs: ({ query, path, folder_id = path }) => ({ results: s.searchLag ? [] : [...s.docs].filter(([, d]) => d.content.includes(query) && (!folder_id || d.folder === folder_id)).map(([id, d]) => ({ file_id: id, name: d.name, path: 'F/' + d.name })) }),
   listFolders: ({ parent, depth }) => {
     const all = [{ id: 'f1', path: 'Clients' }, { id: 'f2', path: 'Clients/Acme' }, { id: 'f3', path: 'Clients/Acme/Notes' }]
     const p = parent && all.find((f) => f.id === parent || f.path === parent)
@@ -12,10 +12,10 @@ const tools = {
     const base = p ? p.path.split('/').length : 0
     return { parent: p, folders: all.filter((f) => (!p || f.path.startsWith(p.path + '/')) && f.path.split('/').length <= base + depth + (p ? 0 : 1)) }
   },
-  listDocs: ({ folder_id }) => ({ columns: ['file_id', 'name', 'size'], groups: [{ path: 'F', rows: [...s.docs].filter(([, d]) => d.folder === folder_id).map(([id, d]) => [id, d.name, 1]) }] }),
+  listDocs: ({ path, folder_id = path }) => ({ columns: ['file_id', 'name', 'size'], groups: [{ path: 'F', rows: [...s.docs].filter(([, d]) => d.folder === folder_id).map(([id, d]) => [id, d.name, 1]) }] }),
   getOutline: ({ file_id }) => ({ name: doc(file_id).name, headings: heads(doc(file_id).content) }),
   readDoc: ({ file_id }) => ({ name: doc(file_id).name, content: doc(file_id).content, url: 'https://stage/d/' + file_id, truncated: false }),
-  createDoc: ({ folder_id, name, content }) => { const id = 'd' + (s.docs.size + 1); s.docs.set(id, { name: name + '.md', folder: folder_id, content }); return { file_id: id, url: 'https://stage/d/' + id } },
+  createDoc: ({ path, folder_id = path, name, content }) => { const id = 'd' + (s.docs.size + 1); s.docs.set(id, { name: name + '.md', folder: folder_id, content }); return { file_id: id, url: 'https://stage/d/' + id } },
   editDoc: ({ file_id, edits, full_content, mode }) => {
     const d = doc(file_id)
     if (mode === 'suggest') { d.suggested = full_content; return {} }

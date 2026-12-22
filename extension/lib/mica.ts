@@ -62,15 +62,17 @@ async function call(run: () => Promise<unknown>): Promise<Json> {
 const rows = (v: unknown): Json[] => (Array.isArray(v) ? (v as Json[]) : [])
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
+/** A folder may be given as an id or as a path ("Client - Tech/Vox"). */
+const place = (folder: string): Json => (folder.startsWith('folder_') ? { folder_id: folder } : { path: folder })
+
 export interface DocRef {
   id: string
   name: string
   path: string
 }
 
-export async function searchDocs(query: string, folderId?: string, signal?: AbortSignal): Promise<DocRef[]> {
-  const args: Json = { query, limit: 25, snippets: false }
-  if (folderId) args.folder_id = folderId
+export async function searchDocs(query: string, folder?: string, signal?: AbortSignal): Promise<DocRef[]> {
+  const args: Json = { query, limit: 25, snippets: false, ...(folder ? place(folder) : {}) }
   const r = await call(() => tools().searchDocs(args, { signal }))
   return rows(r.results).map((d) => ({ id: str(d.file_id), name: str(d.name), path: str(d.path) }))
 }
@@ -94,8 +96,8 @@ export async function folderPath(id: string, signal?: AbortSignal): Promise<stri
 }
 
 /** Docs directly in a folder, newest first. Mica's table view: `columns` plus `groups[].rows`. */
-export async function listFolderDocs(folderId: string): Promise<DocRef[]> {
-  const r = await call(() => tools().listDocs({ folder_id: folderId, sort: 'modified_desc', limit: 100 }))
+export async function listFolderDocs(folder: string): Promise<DocRef[]> {
+  const r = await call(() => tools().listDocs({ ...place(folder), sort: 'modified_desc', limit: 100 }))
   const columns = Array.isArray(r.columns) ? (r.columns as string[]) : []
   const idAt = columns.indexOf('file_id')
   const nameAt = columns.indexOf('name')
@@ -126,9 +128,9 @@ export async function readAll(docId: string): Promise<{ content: string; name: s
   return { content: r.content, name: str(r.name).replace(/\.md$/i, ''), url: str(r.url) }
 }
 
-export async function createDoc(folderId: string, name: string, content: string): Promise<{ id: string; url: string }> {
+export async function createDoc(folder: string, name: string, content: string): Promise<{ id: string; url: string }> {
   // A meeting note may repeat itself: keep it as it is rather than have the save refused.
-  const r = await call(() => tools().createDoc({ folder_id: folderId, name, content, allow_repeated_content: true }))
+  const r = await call(() => tools().createDoc({ ...place(folder), name, content, allow_repeated_content: true }))
   const id = str(r.file_id)
   if (!id) throw new MicaError('Mica did not confirm the new doc.')
   return { id, url: str(r.url) }

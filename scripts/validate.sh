@@ -10,7 +10,7 @@ KIT="${QUILL_KIT:-quill-kit}"
 [ -f "$KIT/validate.js" ] || { echo "$KIT/ is missing: see README, 'Quill kit'."; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 cp -R "$KIT/." "$tmp/"
-rm -rf "$tmp/mica"; cp -R extension "$tmp/mica"
+rm -rf "$tmp/mica"; cp -R extension "$tmp/mica"; cp -R standalone "$tmp/mica/standalone"
 id=$(mica_ids "$tmp/types/mcp" | tail -1)
 if [ -n "$id" ]; then
   why=$(point_at "$tmp/mica" "$id" "$tmp/types/mcp/$id.d.ts") || { echo "$why"; exit 1; }

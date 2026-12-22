@@ -2,7 +2,6 @@
  * @quill
  * @name Append to a Mica doc
  * @description Adds a meeting under a heading in an existing Mica doc, once per meeting.
- * @requires mica
  */
 import type { ExtensionRunResult, Meeting, Minutes, Note } from '@quill/sdk'
 import type { MicaDocId } from '@quill/ext/mica'

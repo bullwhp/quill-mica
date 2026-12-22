@@ -1,7 +1,7 @@
 import test, { beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { reset, s } from './fakes/state.mjs'
-import { save, append, folders, docs, md, unwrap, decodeBody } from '../.build/all.mjs'
+import { save, append, folders, docs, md, unwrap, decodeBody, saveSingle, appendSingle } from '../.build/all.mjs'
 beforeEach(reset)
 const ctx = (body = '# Summary\nHello', x = {}) => ({ meeting: { id: 'm1', title: 'HNS / Sync', start: new Date(2026, 11, 22, 15) }, note: { id: 'n', body }, ...x })
 const cfg = { folder: 'f1', source: 'note', ifExists: 'update' }
@@ -132,4 +132,14 @@ test('an existing note from the template is reused, not regenerated', async () =
 })
 test("Quill's HTML escaping is undone, except tags", () => {
   assert.equal(decodeBody('R&amp;D &#39;x&#39; &quot;y&quot; &lt;b&gt; &amp;lt;'), `R&D 'x' "y" &lt;b&gt; &lt;`)
+})
+test('the single-file versions work, with a folder id or a path', async () => {
+  assert.equal((await saveSingle(ctx(), cfg)).data.action, 'created')
+  assert.equal((await saveSingle(ctx(), cfg)).data.action, 'unchanged')
+  assert.equal((await saveSingle(ctx(), { ...cfg, folder: 'folder_abc' })).data.action, 'created')
+  const made = s.calls.filter(([k]) => k === 'createDoc').map(([, a]) => [a.path, a.folder_id])
+  assert.deepEqual(made, [['f1', undefined], [undefined, 'folder_abc']])
+  addLog('## Notes\n')
+  assert.equal((await appendSingle(ctx(), log)).data.action, 'appended')
+  assert.equal((await appendSingle(ctx(), log)).data.action, 'skipped')
 })

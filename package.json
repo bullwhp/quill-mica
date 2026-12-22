@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "test": "node tests/build.mjs && node --test tests/*.test.mjs",
-    "check": "npm run typecheck && npm test"
+    "build": "node scripts/build-standalone.mjs",
+    "check": "npm run build && npm run typecheck && npm test"
   },
   "devDependencies": { "esbuild": "^0.28.2", "typescript": "^5" }
 }

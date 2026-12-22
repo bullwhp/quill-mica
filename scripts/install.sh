@@ -32,10 +32,22 @@ if [ -d quill-kit/types/mcp ]; then cp "$TYPES" quill-kit/types/mcp/; fi
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 cp -R extension "$TMP/mica"
+cp -R standalone "$TMP/mica/standalone"
 WHY=$(point_at "$TMP/mica" "$ID" "$TYPES") || stop "$WHY"
+
+# The same two actions as single files, for as long as Quill won't enable the extension itself.
+CUSTOM="$ROOT/customFunctions"
+mkdir -p "$CUSTOM"
+for f in "$TMP"/mica/standalone/*.ts; do
+  to="$CUSTOM/$(basename "$f")"
+  if [ -e "$to" ] && ! grep -q "Built from quill-mica" "$to"; then stop "$to exists and isn't ours."; fi
+done
+cp "$TMP"/mica/standalone/*.ts "$CUSTOM/"
+rm -rf "$TMP/mica/standalone"
 
 rm -rf "$DEST"
 cp -R "$TMP/mica" "$DEST"
 echo "Installed to $DEST"
+echo "Installed two single-file functions to $CUSTOM"
 echo "Using Mica server: $ID"
 echo "In Quill, open Automations and click Reload."

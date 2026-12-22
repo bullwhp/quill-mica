@@ -10,6 +10,7 @@
   replaces. An extension whose server id Quill doesn't know loads as "unavailable" and is hidden.
 - Don't set `"integration": true` in the manifest: Quill then wants the extension itself connected ("Connect Mica to
   enable"), as it does for Obsidian. The server in `permissions.mcp` is the connection.
+- `standalone/` is generated from `extension/` by `npm run build`. Never edit it by hand.
 - No `fetch` or other blocked globals. All Mica access goes through `extension/lib/mica.ts`.
 - Never overwrite a person's edits: a doc is replaced only when `isUntouched` says so, else the change is suggested.
 - Quill stores run results unencrypted: return names, ids and links, never note text.

@@ -2,7 +2,6 @@
  * @quill
  * @name Save meeting to Mica
  * @description Saves a meeting's note or minutes as a doc in a Mica folder. Never overwrites edits made in Mica.
- * @requires mica
  */
 import type { ExtensionRunResult, Meeting, Minutes, Note, TemplateId } from '@quill/sdk'
 import type { MicaFolderId } from '@quill/ext/mica'
