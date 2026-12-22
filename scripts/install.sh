@@ -8,46 +8,31 @@
 # Usage: scripts/install.sh [extensions folder]
 # With more than one Mica server connected, name one: MICA_SERVER=<id> scripts/install.sh
 set -euo pipefail
+trap 'echo "The installer stopped unexpectedly at line $LINENO. Please report this."' ERR
 cd "$(dirname "$0")/.."
+. scripts/server.sh
+stop() { echo "$1"; echo "Nothing was installed."; exit 1; }
+
 ROOT="${1:-$HOME/Library/Application Support/Quill/extensions}"
-[ -d "$ROOT" ] || { echo "No Quill extensions folder at: $ROOT"; exit 1; }
+[ -d "$ROOT" ] || stop "No Quill extensions folder at: $ROOT"
 DEST="$ROOT/mica"
 if [ -e "$DEST" ] && ! grep -q '"id": "mica"' "$DEST/manifest.json" 2>/dev/null; then
-  echo "$DEST exists and isn't this extension. Nothing was changed."; exit 1
+  stop "$DEST exists and isn't this extension."
 fi
 
-ID="${MICA_SERVER:-}"
-if [ -z "$ID" ]; then
-  FOUND=$(cd "$ROOT/types/mcp" 2>/dev/null && ls | grep -i 'mica.*\.d\.ts$' | sed 's/\.d\.ts$//' || true)
-  case $(printf '%s' "$FOUND" | grep -c . || true) in
-    0) echo "Quill has no Mica server yet. Add it in Quill's settings, sign in, then run this again."; exit 1 ;;
-    1) ID="$FOUND" ;;
-    *) echo "Quill has more than one Mica server. Pick one and run: MICA_SERVER=<id> scripts/install.sh"; echo "$FOUND"; exit 1 ;;
-  esac
-fi
+ID="${MICA_SERVER:-$(mica_ids "$ROOT/types/mcp")}"
+[ -n "$ID" ] || stop "Quill has no Mica server yet. Add it in Quill's settings, sign in, then run this again."
+case "$ID" in *$'\n'*) stop "Quill has more than one Mica server. Pick one and run: MICA_SERVER=<id> scripts/install.sh
+$ID" ;; esac
 TYPES="$ROOT/types/mcp/$ID.d.ts"
-[ -f "$TYPES" ] || { echo "Quill has no types for a server called $ID."; exit 1; }
+[ -f "$TYPES" ] || stop "Quill has no types for a server called $ID."
 
 # Keep a copy where scripts/validate.sh can check the code against it.
 if [ -d quill-kit/types/mcp ]; then cp "$TYPES" quill-kit/types/mcp/; fi
 
-VAR=$(grep -oE 'export (declare )?const [A-Za-z_$][A-Za-z0-9_$]*' "$TYPES" | head -1 | awk '{print $NF}')
-[ -n "$VAR" ] || { echo "Couldn't read Quill's types for $ID. Nothing was installed."; exit 1; }
-MISSING=""
-for m in searchDocs listFolders listDocs getOutline readDoc createDoc editDoc; do
-  grep -qE "(^|[^A-Za-z0-9_])$m([^A-Za-z0-9_]|\$)" "$TYPES" || MISSING="$MISSING $m"
-done
-[ -z "$MISSING" ] || { echo "Quill's types for $ID have no:$MISSING. Nothing was installed."; exit 1; }
-
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 cp -R extension "$TMP/mica"
-export ID VAR
-perl -pi -e 's/"mcp": \["mica"\]/"mcp": ["$ENV{ID}"]/' "$TMP/mica/manifest.json"
-perl -pi -e 's/^( \* \@requires) mica$/$1 $ENV{ID}/' "$TMP"/mica/functions/*.ts
-perl -pi -e "s/^import \\{ mica \\} from '\\@quill\\/mcp\\/mica'/import { \$ENV{VAR} } from '\\@quill\\/mcp\\/\$ENV{ID}'/; s/\\bmica\\.(?=[a-z]+[A-Z]\\w*\\()/\$ENV{VAR}./g" "$TMP/mica/lib/mica.ts"
-if [ "$ID" != mica ] && ! { grep -q "\"mcp\": \[\"$ID\"\]" "$TMP/mica/manifest.json" && grep -q "@quill/mcp/$ID'" "$TMP/mica/lib/mica.ts"; }; then
-  echo "Couldn't point the extension at $ID. Nothing was installed."; exit 1
-fi
+WHY=$(point_at "$TMP/mica" "$ID" "$TYPES") || stop "$WHY"
 
 rm -rf "$DEST"
 cp -R "$TMP/mica" "$DEST"

@@ -4,6 +4,11 @@ import { ExternalServiceError } from '@quill/sdk/errors'
 import type { Heading } from './render'
 
 type Json = Record<string, unknown>
+type Tool = (params: Json, options?: { signal?: AbortSignal }) => Promise<unknown>
+type Tools = Record<'searchDocs' | 'listFolders' | 'listDocs' | 'getOutline' | 'readDoc' | 'createDoc' | 'editDoc', Tool>
+
+/** Quill's generated types leave out the `signal` option every method takes, so the tools are typed here. */
+const tools = () => mica as unknown as Tools
 
 export class MicaError extends ExternalServiceError {
   constructor(message: string, retryable = false) {
@@ -66,7 +71,7 @@ export interface DocRef {
 export async function searchDocs(query: string, folderId?: string, signal?: AbortSignal): Promise<DocRef[]> {
   const args: Json = { query, limit: 25, snippets: false }
   if (folderId) args.folder_id = folderId
-  const r = await call(() => mica.searchDocs(args, { signal }))
+  const r = await call(() => tools().searchDocs(args, { signal }))
   return rows(r.results).map((d) => ({ id: str(d.file_id), name: str(d.name), path: str(d.path) }))
 }
 
@@ -79,18 +84,18 @@ export interface FolderRef {
 export async function listFolders(parent?: string, signal?: AbortSignal): Promise<FolderRef[]> {
   const args: Json = { depth: 1, limit: 500 }
   if (parent) args.parent = parent
-  const r = await call(() => mica.listFolders(args, { signal }))
+  const r = await call(() => tools().listFolders(args, { signal }))
   return rows(r.folders).map((f) => ({ id: str(f.id), path: str(f.path) }))
 }
 
 export async function folderPath(id: string, signal?: AbortSignal): Promise<string> {
-  const r = await call(() => mica.listFolders({ parent: id, depth: 0 }, { signal }))
+  const r = await call(() => tools().listFolders({ parent: id, depth: 0 }, { signal }))
   return str((r.parent as Json | undefined)?.path)
 }
 
 /** Docs directly in a folder, newest first. Mica's table view: `columns` plus `groups[].rows`. */
 export async function listFolderDocs(folderId: string): Promise<DocRef[]> {
-  const r = await call(() => mica.listDocs({ folder_id: folderId, sort: 'modified_desc', limit: 100 }))
+  const r = await call(() => tools().listDocs({ folder_id: folderId, sort: 'modified_desc', limit: 100 }))
   const columns = Array.isArray(r.columns) ? (r.columns as string[]) : []
   const idAt = columns.indexOf('file_id')
   const nameAt = columns.indexOf('name')
@@ -105,7 +110,7 @@ export async function listFolderDocs(folderId: string): Promise<DocRef[]> {
 }
 
 export async function outline(docId: string, signal?: AbortSignal): Promise<{ name: string; url: string; headings: Heading[] }> {
-  const r = await call(() => mica.getOutline({ file_id: docId }, { signal }))
+  const r = await call(() => tools().getOutline({ file_id: docId }, { signal }))
   return {
     name: str(r.name),
     url: str(r.url),
@@ -115,7 +120,7 @@ export async function outline(docId: string, signal?: AbortSignal): Promise<{ na
 
 /** The whole document. A partial read throws, so nothing is ever rewritten from half a doc. */
 export async function readAll(docId: string): Promise<{ content: string; name: string; url: string }> {
-  const r = await call(() => mica.readDoc({ file_id: docId, max_chars: 1_000_000 }))
+  const r = await call(() => tools().readDoc({ file_id: docId, max_chars: 1_000_000 }))
   if (typeof r.content !== 'string') throw new MicaError('Mica returned no text for that doc.')
   if (r.truncated === true) throw new MicaError('That Mica doc is too long to update safely.')
   return { content: r.content, name: str(r.name).replace(/\.md$/i, ''), url: str(r.url) }
@@ -123,7 +128,7 @@ export async function readAll(docId: string): Promise<{ content: string; name: s
 
 export async function createDoc(folderId: string, name: string, content: string): Promise<{ id: string; url: string }> {
   // A meeting note may repeat itself: keep it as it is rather than have the save refused.
-  const r = await call(() => mica.createDoc({ folder_id: folderId, name, content, allow_repeated_content: true }))
+  const r = await call(() => tools().createDoc({ folder_id: folderId, name, content, allow_repeated_content: true }))
   const id = str(r.file_id)
   if (!id) throw new MicaError('Mica did not confirm the new doc.')
   return { id, url: str(r.url) }
@@ -132,13 +137,13 @@ export async function createDoc(folderId: string, name: string, content: string)
 /** Swap `before` for `after`. Mica refuses it if the doc changed since it was read. */
 export async function replaceIfUnchanged(docId: string, before: string, after: string): Promise<void> {
   await call(() =>
-    mica.editDoc({ file_id: docId, edits: [{ find: before, replace: after }], allow_repeated_content: true }),
+    tools().editDoc({ file_id: docId, edits: [{ find: before, replace: after }], allow_repeated_content: true }),
   )
 }
 
 export async function suggestRewrite(docId: string, after: string): Promise<void> {
   await call(() =>
-    mica.editDoc({
+    tools().editDoc({
       file_id: docId,
       full_content: after,
       mode: 'suggest',
@@ -151,7 +156,7 @@ export async function suggestRewrite(docId: string, after: string): Promise<void
 export async function insertAfterSection(docId: string, headingText: string, text: string): Promise<void> {
   // By heading text, not index: Mica refuses it if the heading moved or was duplicated since the read.
   await call(() =>
-    mica.editDoc({
+    tools().editDoc({
       file_id: docId,
       edits: [{ op: 'insert', text, at: { after: headingText } }],
       allow_repeated_content: true,
@@ -160,5 +165,5 @@ export async function insertAfterSection(docId: string, headingText: string, tex
 }
 
 export async function appendText(docId: string, text: string): Promise<void> {
-  await call(() => mica.editDoc({ file_id: docId, edits: [{ op: 'append', text }], allow_repeated_content: true }))
+  await call(() => tools().editDoc({ file_id: docId, edits: [{ op: 'append', text }], allow_repeated_content: true }))
 }
