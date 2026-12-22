@@ -22,10 +22,7 @@ interface Config {
   ifExists: 'update' | 'skip'
 }
 
-interface IntegrationConfig {
-  titlePattern?: string
-  includeAttendees?: boolean
-}
+const NAME_PATTERN = '{date} - {title}'
 
 const LABELS = {
   created: 'Saved to Mica',
@@ -59,11 +56,10 @@ async function findExisting(folder: string, name: string, meetingId: string) {
 export async function run(
   ctx: { meeting: Meeting; note?: Note; minutes?: Minutes },
   config: Config,
-  extensionConfig?: IntegrationConfig,
 ): Promise<ExtensionRunResult> {
   if (!config.folder) throw new ValidationError('Choose a Mica folder.')
-  const facts = await meetingFacts(ctx.meeting, extensionConfig?.includeAttendees ?? true)
-  const name = docName(extensionConfig?.titlePattern || '{date} - {title}', facts)
+  const facts = await meetingFacts(ctx.meeting, true)
+  const name = docName(NAME_PATTERN, facts)
   const done = (d: { id: string; url: string }, action: keyof typeof LABELS): ExtensionRunResult => ({
     url: d.url,
     label: LABELS[action],
@@ -76,7 +72,7 @@ export async function run(
   if (existing && config.ifExists === 'skip') return done(existing, 'skipped')
 
   const body = await meetingBody(ctx, config.source, config.templateId)
-  const doc = renderDoc(facts, body, { includeAttendees: extensionConfig?.includeAttendees ?? true })
+  const doc = renderDoc(facts, body, { includeAttendees: true })
   if (!existing) return done(await createDoc(config.folder, name, doc), 'created')
   if (existing.content.trim() === doc.trim()) return done(existing, 'unchanged')
 
