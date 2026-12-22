@@ -1,18 +1,24 @@
 /**
  * @quill
- * @description Saves a meeting's note or minutes as a doc in a Mica folder
+ * @name Save meeting to Mica
+ * @description Saves a meeting's note or minutes as a doc in a Mica folder. Never overwrites edits made in Mica.
  * @requires mica
  */
-import type { MicaFolderId, TemplateId } from '@quill/sdk'
-import { UserError } from '@quill/sdk/errors'
-import { docName, isMeetingDoc, isUntouched, meetingKey, renderDoc } from '../lib/markdown'
-import { createDoc, listFolderDocs, readAll, replaceIfUnchanged, searchDocs, suggestRewrite } from '../lib/mica'
-import { meetingBody, meetingFacts, type Ctx } from '../lib/quill'
+import type { ExtensionRunResult, Meeting, Minutes, Note, TemplateId } from '@quill/sdk'
+import type { MicaFolderId } from '@quill/ext/mica'
+import { UserError, ValidationError } from '@quill/sdk/errors'
+import { docName, isMeetingDoc, isUntouched, meetingKey, renderDoc } from '../lib/render'
+import { createDoc, listFolderDocs, readAll, replaceIfUnchanged, searchDocs, suggestRewrite, type DocRef } from '../lib/mica'
+import { meetingBody, meetingFacts } from '../lib/quill'
 
 interface Config {
+  /** @label Mica folder */
   folder: MicaFolderId
+  /** @label Save */
   source: 'note' | 'minutes'
+  /** @label Note template (when run without a note) */
   templateId?: TemplateId
+  /** @label If already saved */
   ifExists: 'update' | 'skip'
 }
 
@@ -21,7 +27,13 @@ interface IntegrationConfig {
   includeAttendees?: boolean
 }
 
-type Action = 'created' | 'updated' | 'suggested' | 'unchanged' | 'skipped'
+const LABELS = {
+  created: 'Saved to Mica',
+  updated: 'Updated in Mica',
+  suggested: 'Suggested changes in Mica',
+  unchanged: 'Already up to date in Mica',
+  skipped: 'Already in Mica',
+}
 
 const MAX_CANDIDATES = 5
 
@@ -29,7 +41,7 @@ const MAX_CANDIDATES = 5
 async function findExisting(folder: string, name: string, meetingId: string) {
   const [listed, found] = await Promise.all([listFolderDocs(folder), searchDocs(meetingKey(meetingId), folder)])
   const bare = (s: string) => s.replace(/\.md$/i, '')
-  const ids = [...listed.filter((d) => bare(d.name) === name), ...found].map((d) => d.id).filter(Boolean)
+  const ids = [...listed.filter((d: DocRef) => bare(d.name) === name), ...found].map((d: DocRef) => d.id).filter(Boolean)
   for (const id of [...new Set(ids)].slice(0, MAX_CANDIDATES)) {
     let doc: { content: string; url: string }
     try {
@@ -44,10 +56,21 @@ async function findExisting(folder: string, name: string, meetingId: string) {
   return null
 }
 
-export default async function run(ctx: Ctx, config: Config, extensionConfig?: IntegrationConfig) {
+export async function run(
+  ctx: { meeting: Meeting; note?: Note; minutes?: Minutes },
+  config: Config,
+  extensionConfig?: IntegrationConfig,
+): Promise<ExtensionRunResult> {
+  if (!config.folder) throw new ValidationError('Choose a Mica folder.')
   const facts = await meetingFacts(ctx.meeting, extensionConfig?.includeAttendees ?? true)
   const name = docName(extensionConfig?.titlePattern || '{date} - {title}', facts)
-  const done = (d: { id: string; url: string }, action: Action) => ({ docId: d.id, url: d.url, action })
+  const done = (d: { id: string; url: string }, action: keyof typeof LABELS): ExtensionRunResult => ({
+    url: d.url,
+    label: LABELS[action],
+    // Stored unencrypted by Quill: names, ids and links only, never the note.
+    artifacts: [{ label: name, type: 'doc', externalId: d.id, url: d.url }],
+    data: { action },
+  })
 
   const existing = await findExisting(config.folder, name, facts.id)
   if (existing && config.ifExists === 'skip') return done(existing, 'skipped')

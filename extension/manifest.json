@@ -1,8 +1,16 @@
 {
   "id": "mica",
   "name": "Mica",
-  "description": "Save Quill meetings to Mica, or append them to a running Mica doc.",
   "version": "0.1.0",
+  "sdkVersion": "^0.1.0",
+  "description": "Save meetings to Mica, or append them to a running Mica doc.",
+  "author": "Bullwhip Technologies LLC",
+  "integration": true,
+  "permissions": {
+    "sdk": ["meetings", "minutes", "notes"],
+    "mcp": ["mica"]
+  },
+  "limits": { "timeoutMs": 90000 },
   "pickers": {
     "MicaFolderId": "folders",
     "MicaDocId": "docs"
@@ -12,8 +20,8 @@
     "properties": {
       "titlePattern": {
         "type": "string",
-        "title": "Doc name pattern",
-        "description": "Tokens: {date}, {title}",
+        "title": "Doc name",
+        "description": "Use {date} and {title}.",
         "default": "{date} - {title}"
       },
       "includeAttendees": {

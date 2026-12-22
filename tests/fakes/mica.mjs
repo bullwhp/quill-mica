@@ -14,7 +14,7 @@ const tools = {
   },
   listDocs: ({ folder_id }) => ({ columns: ['file_id', 'name', 'size'], groups: [{ path: 'F', rows: [...s.docs].filter(([, d]) => d.folder === folder_id).map(([id, d]) => [id, d.name, 1]) }] }),
   getOutline: ({ file_id }) => ({ name: doc(file_id).name, headings: heads(doc(file_id).content) }),
-  readDoc: ({ file_id }) => ({ content: doc(file_id).content, url: 'https://stage/d/' + file_id, truncated: false }),
+  readDoc: ({ file_id }) => ({ name: doc(file_id).name, content: doc(file_id).content, url: 'https://stage/d/' + file_id, truncated: false }),
   createDoc: ({ folder_id, name, content }) => { const id = 'd' + (s.docs.size + 1); s.docs.set(id, { name: name + '.md', folder: folder_id, content }); return { file_id: id, url: 'https://stage/d/' + id } },
   editDoc: ({ file_id, edits, full_content, mode }) => {
     const d = doc(file_id)

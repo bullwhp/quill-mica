@@ -1,6 +1,6 @@
 import type { HydrateArgs, HydrateResult, PickerArgs, PickerResult } from '@quill/sdk'
-import { folderPath, listFolders } from '../lib/mica'
-import { pickerFailure } from '../lib/picker'
+import { folderPath, listFolders, type FolderRef } from '../lib/mica'
+import { pickerFailure, resolved } from '../lib/picker'
 
 const leaf = (path: string) => path.split('/').pop() || path
 
@@ -12,10 +12,12 @@ export async function search({ query, signal }: PickerArgs): Promise<PickerResul
     const words = query.slice(slash + 1).toLowerCase().split(/\s+/).filter(Boolean)
     const folders = await listFolders(parent, signal)
     return {
+      emptyStateHint: 'No match. To look deeper, type a folder path ending in "/".',
+      hasMore: false,
       candidates: folders
-        .filter((f) => words.every((w) => f.path.toLowerCase().includes(w)))
+        .filter((f: FolderRef) => words.every((w) => f.path.toLowerCase().includes(w)))
         .slice(0, 50)
-        .map((f) => ({ id: f.id, label: leaf(f.path), sublabel: f.path })),
+        .map((f: FolderRef) => ({ id: f.id, label: leaf(f.path), sublabel: f.path })),
     }
   } catch (err) {
     return pickerFailure(err)
@@ -23,17 +25,11 @@ export async function search({ query, signal }: PickerArgs): Promise<PickerResul
 }
 
 export async function hydrate({ ids, signal }: HydrateArgs): Promise<HydrateResult> {
-  const found = await Promise.all(
+  const found = await Promise.allSettled(
     ids.map(async (id) => {
-      try {
-        const path = await folderPath(String(id), signal)
-        return { id, label: leaf(path) || 'Mica folder', sublabel: path }
-      } catch (err) {
-        // A deleted or hidden folder must not break the whole form.
-        if ((err as { code?: string }).code === 'external-service') return { id, label: 'Folder unavailable' }
-        throw err
-      }
+      const path = await folderPath(String(id), signal)
+      return { id, label: leaf(path) || 'Mica folder', sublabel: path }
     }),
   )
-  return Object.fromEntries(found.map((f) => [String(f.id), f]))
+  return resolved(found)
 }

@@ -1,7 +1,7 @@
 /** Every Mica call goes through here. */
 import { mica } from '@quill/mcp/mica'
 import { ExternalServiceError } from '@quill/sdk/errors'
-import type { Heading } from './markdown'
+import type { Heading } from './render'
 
 type Json = Record<string, unknown>
 
@@ -23,8 +23,11 @@ export function unwrap(raw: unknown): Json {
     try {
       return unwrap(JSON.parse(raw))
     } catch (err) {
-      if (err instanceof SyntaxError) throw toMicaError(raw)
-      throw err
+      if (!(err instanceof SyntaxError)) throw err
+      // Mica's JSON is one line. A usage warning may follow it, and the call still worked.
+      const cut = raw.indexOf('\n')
+      if (raw.startsWith('{') && cut > 0) return unwrap(raw.slice(0, cut))
+      throw toMicaError(raw)
     }
   }
   if (!raw || typeof raw !== 'object') throw new MicaError('Mica gave an empty answer.')
@@ -111,11 +114,11 @@ export async function outline(docId: string, signal?: AbortSignal): Promise<{ na
 }
 
 /** The whole document. A partial read throws, so nothing is ever rewritten from half a doc. */
-export async function readAll(docId: string): Promise<{ content: string; url: string }> {
+export async function readAll(docId: string): Promise<{ content: string; name: string; url: string }> {
   const r = await call(() => mica.readDoc({ file_id: docId, max_chars: 1_000_000 }))
   if (typeof r.content !== 'string') throw new MicaError('Mica returned no text for that doc.')
   if (r.truncated === true) throw new MicaError('That Mica doc is too long to update safely.')
-  return { content: r.content, url: str(r.url) }
+  return { content: r.content, name: str(r.name).replace(/\.md$/i, ''), url: str(r.url) }
 }
 
 export async function createDoc(folderId: string, name: string, content: string): Promise<{ id: string; url: string }> {

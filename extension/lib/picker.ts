@@ -1,4 +1,4 @@
-import type { PickerResult } from '@quill/sdk'
+import type { HydrateResult, PickerCandidate, PickerResult } from '@quill/sdk'
 
 /** Environmental failures become an affordance in the picker; anything else is a bug and is thrown. */
 export function pickerFailure(err: unknown): PickerResult {
@@ -10,4 +10,11 @@ export function pickerFailure(err: unknown): PickerResult {
     return { candidates: [], error: { code: e.retryable ? 'rate-limited' : 'unknown', message: e.message ?? 'Mica is unavailable.' } }
   }
   throw err
+}
+
+/** Ids that can't be read (deleted, hidden, offline) are left out, so a saved form still opens. */
+export function resolved(found: PromiseSettledResult<PickerCandidate>[]): HydrateResult {
+  const out: HydrateResult = {}
+  for (const f of found) if (f.status === 'fulfilled') out[String(f.value.id)] = f.value
+  return out
 }
