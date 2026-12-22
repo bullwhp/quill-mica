@@ -10,18 +10,30 @@ A Quill extension that puts meetings into Mica.
 ## Status
 
 Every file passes Quill's validator, and the behaviour tests pass against a fake Mica. Quill loads the extension from
-`extensions/mica`, and signing in to Mica from Quill works. **No automation has run in Quill yet.**
+`extensions/mica`, its log shows it as active, and signing in to Mica from Quill works.
+
+**No automation has been confirmed running in Quill yet.** Two problems are open:
+
+- **The automation can't be switched on.** Its row says "Connect Mica to enable" although Mica is connected. We don't
+  know what that checks. One guess is that it looks for a server whose id matches the extension's (`mica`), while a
+  server you add yourself gets a generated id such as `custom_mcp_micadocs_00l50uba`.
+- **The folder picker shows as a JSON box.** Until that's solved, enter a folder path or id in double quotes.
+
+`standalone/` holds the same two actions as single files, to find out whether custom functions avoid the first problem.
+Their result in Quill isn't confirmed yet either.
 
 ## Install
 
 1. In Quill, add an MCP server for Mica and sign in: `https://mcp.micadocs.com/mcp` (stage:
    `https://stage.mcp.micadocs.com/mcp`).
-2. Run `scripts/install.sh`. It finds the id Quill gave that server and puts it in the installed copy.
+2. Run `scripts/install.sh`. It finds the id Quill gave that server and puts it in the installed copy. It installs the
+   extension and the single-file versions, which are labelled "(single file)" in Quill.
 3. In Quill, open Automations and click **Reload**.
 
 Run the installer again if you remove and re-add the server, because its id may change.
 
-To remove it, delete the `mica` folder from Quill's `extensions` folder.
+To remove it, delete `mica`, `customFunctions/micaSaveMeeting.ts` and `customFunctions/micaAppendToDoc.ts` from Quill's
+`extensions` folder.
 
 ## Layout
 
