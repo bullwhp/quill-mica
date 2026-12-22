@@ -9,19 +9,17 @@ A Quill extension that puts meetings into Mica.
 
 ## Status
 
-Every file passes Quill's validator, and the behaviour tests pass against a fake Mica. **It has not run inside Quill yet.**
-Three things only a real run can confirm:
-
-1. Quill loads extensions from `extensions/mica`. Its validator finds an extension's types only there, but Quill also
-   creates an empty `extensions/user` folder.
-2. A Mica server added in Quill is reachable as `@quill/mcp/mica`.
-3. Mica accepts Quill's sign-in redirect: it allows `https` and `http://localhost`, not `quill://`.
+Every file passes Quill's validator, and the behaviour tests pass against a fake Mica. Quill loads the extension from
+`extensions/mica`, and signing in to Mica from Quill works. **No automation has run in Quill yet.**
 
 ## Install
 
-1. In Quill, add an MCP server named **Mica** and sign in. Stage: `https://stage.mcp.micadocs.com/mcp`. Production:
-   `https://mcp.micadocs.com/mcp`.
-2. Run `scripts/install.sh`, then restart Quill.
+1. In Quill, add an MCP server for Mica and sign in: `https://mcp.micadocs.com/mcp` (stage:
+   `https://stage.mcp.micadocs.com/mcp`).
+2. Run `scripts/install.sh`. It finds the id Quill gave that server and puts it in the installed copy.
+3. In Quill, open Automations and click **Reload**.
+
+Run the installer again if you remove and re-add the server, because its id may change.
 
 To remove it, delete the `mica` folder from Quill's `extensions` folder.
 

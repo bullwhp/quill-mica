@@ -6,6 +6,8 @@
 - Extension functions export a named `run`, not a default. Write the `ctx` type inline.
 - Quill's validator sees relative imports as untyped: give callback parameters explicit types. Don't name a local
   file `lib/markdown`, `lib/notes` or `lib/domains`: it resolves to Quill's own module of that name.
+- A server the user adds gets a generated id, so `mica` in the source is a placeholder that `scripts/install.sh`
+  replaces. An extension whose server id Quill doesn't know loads as "unavailable" and is hidden.
 - No `fetch` or other blocked globals. All Mica access goes through `extension/lib/mica.ts`.
 - Never overwrite a person's edits: a doc is replaced only when `isUntouched` says so, else the change is suggested.
 - Quill stores run results unencrypted: return names, ids and links, never note text.
